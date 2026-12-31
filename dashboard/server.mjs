@@ -60,7 +60,7 @@ const server = createServer(async (req, res) => {
   if (path === "/logout") { res.writeHead(303, { location: "/", "set-cookie": `desk_session=; Path=/; HttpOnly; Max-Age=0${secure}` }); return res.end(); }
   const open = path === "/phone" || path.startsWith("/phone/") || path.startsWith("/_next/static/") || path === "/favicon.ico";   // these hold no data
   if (!open && !allowed(req)) {
-    if (path.startsWith("/api/")) { res.writeHead(401, { "content-type": "application/json" }); return res.end(JSON.stringify({ error: hosted ? "This device is not paired. Scan the code in Setup on the dashboard." : "This device is not paired. Enter the pairing code from the dashboard." })); }
+    if (path.startsWith("/api/")) { res.writeHead(401, { "content-type": "application/json" }); return res.end(JSON.stringify({ error: hosted && !req.headers["x-pair"] ? "You have been signed out. Refresh this page and sign in again." : hosted ? "This device is not paired. Scan the code in Setup on the dashboard." : "This device is not paired. Enter the pairing code from the dashboard." })); }
     return hosted ? html(200, loginPage("")) : html(401, "This dashboard opens only on the laptop that runs it. On a phone, open /phone.");
   }
   if (path === "/phone" || path === "/phone/") req.url = "/phone/index.html" + url.search;

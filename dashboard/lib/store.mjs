@@ -15,7 +15,7 @@ export async function createStore(storage, { hosted = false } = {}) {
   const leads = new Map(), byNumber = new Map(), bus = new EventEmitter(); bus.setMaxListeners(100);
   const { leads: rows, base, state } = await storage.load();
   const newKey = () => (hosted ? randomBytes(12).toString("hex") : String(100000 + (randomBytes(4).readUInt32BE() % 900000)));
-  const st = { settings: state.settings ?? base, calls: state.calls ?? [], messages: state.messages ?? [], sheet: state.sheet ?? [], pairKey: state.pairKey ?? newKey() };
+  const st = { settings: state.settings ?? base, calls: state.calls ?? [], messages: state.messages ?? [], sheet: state.sheet ?? [], pairKey: storage.key ? await storage.key(newKey) : newKey() };
   const S = st.settings = { ...structuredClone(DEFAULTS), ...st.settings, people: st.settings.people ?? {}, callers: st.settings.callers ?? {}, templates: st.settings.templates ?? structuredClone(DEFAULTS.templates) };
   // Settings as one person sees them.
   const mine = (d) => ({ ...S, people: undefined, me: d, ...Object.fromEntries(MINE.map((k) => [k, S.people[d]?.[k] ?? S[k] ?? ""])) });
@@ -25,7 +25,7 @@ export async function createStore(storage, { hosted = false } = {}) {
   fill(rows);
 
   let timer = null, busy = false; const dirty = new Map(), active = new Map(), phones = new Map();
-  const snapshot = () => ({ settings: S, calls: st.calls, messages: st.messages, sheet: st.sheet, pairKey: st.pairKey });
+  const snapshot = () => ({ settings: S, calls: st.calls, messages: st.messages, sheet: st.sheet });
   const flush = async () => {
     clearTimeout(timer); timer = null; if (busy) return save(); busy = true; const batch = [...dirty.values()]; dirty.clear();
     try { await storage.save(batch, snapshot()); } catch (e) { console.error("Could not save, trying again:", e.message); for (const l of batch) if (!dirty.has(l.id)) dirty.set(l.id, l); setTimeout(save, 3000); } finally { busy = false; }
