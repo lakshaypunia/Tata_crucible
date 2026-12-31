@@ -173,15 +173,30 @@ export async function createStore(storage, { hosted = false } = {}) {
     const h = rows[0].map((x) => x.trim().toLowerCase()), at = (...n) => h.findIndex((x) => n.includes(x)), ic = at("college name", "college"); if (ic < 0) throw fail('No "College Name" column found in the first row');
     const called = h.indexOf("called"), is = h.findIndex((x, i) => x === "status" && i > (called < 0 ? 3 : called));
     const ix = { college: ic, state: at("state"), city: at("city"), name: at("name"), desig: at("designation"), email: at("email"), mobile: at("mobile number", "mobile", "phone"), valid: at("valid number"), newc: at("new email / new number"), newemail: at("new email"), newnum: at("new number"), status: is, fstatus: at("followup status", "follow up comment"), comments: at("comments"), fcom: at("followup-comments", "followup comm", "followup- comment", "follow up comment"), date: at("date") };
-    let added = 0, updated = 0, check = 0; S.callers[caller] ??= { link: "" };
-    const same = new Map([...leads.values()].filter((l) => l.caller === caller && l.row).map((l) => [l.row, l]));
-    rows.slice(1).forEach((r, i) => {
-      const o = { caller, row: i + 2 }; for (const [k, j] of Object.entries(ix)) o[k] = j < 0 ? "" : (r[j] ?? "").trim(); if (!o.college) return;
-      const n = cleanRow(o), old = same.get(o.row);
-      if (old && key(old.raw) === key(n.raw)) { let ch = 0; for (const p of n.phones) if (!old.phones.some((x) => x.n === p.n)) { old.phones.push(p); ch = 1; } for (const e of n.emails) if (!old.emails.includes(e)) { old.emails.push(e); ch = 1; } if (n.status && n.status !== old.status && !st.sheet.some((x) => x.id === old.id)) { old.status = n.status; ch = 1; } if (ch) { updated++; dirty.set(old.id, old); index(old); } return; }
-      const l = { ...n, id: old ? `${caller}-${o.row}-${uid()}` : `${caller}-${o.row}`, reg: null, regLast: null, strength: null, strengthFrom: "", strengthOk: false }; leads.set(l.id, l); dirty.set(l.id, l); index(l); added++; if (l.nameState === "check") check++;
-    });
-    save(); emit("reload", {}); return { added, updated, check, rows: rows.length - 1 };
+    let added = 0, updated = 0, moved = 0, check = 0; S.callers[caller] ??= { link: "" };
+    // Match by college and contact details, not by row, so sorting the sheet or adding rows in the middle is safe.
+    const mine = [...leads.values()].filter((l) => l.caller === caller && l.row), byRow = new Map(mine.map((l) => [l.row, l])), byName = new Map(), used = new Set(), found = new Map();
+    for (const l of mine) { const k = key(l.raw); byName.set(k, [...(byName.get(k) ?? []), l]); }
+    const incoming = rows.slice(1).flatMap((r, i) => { const o = { caller, row: i + 2 }; for (const [k, j] of Object.entries(ix)) o[k] = j < 0 ? "" : (r[j] ?? "").trim(); return o.college ? [cleanRow(o)] : []; });
+    const shares = (a, b) => a.phones.some((p) => b.phones.some((x) => x.n === p.n)) || a.emails.some((e) => b.emails.includes(e)), bare = (a) => !a.phones.length && !a.emails.length;
+    const take = (test) => { for (const n of incoming) if (!found.has(n)) { const o = test(n); if (o && !used.has(o.id)) { used.add(o.id); found.set(n, o); } } };
+    const free = (n) => (byName.get(key(n.raw)) ?? []).filter((l) => !used.has(l.id));
+    take((n) => { const o = byRow.get(n.row); return o && key(o.raw) === key(n.raw) && (shares(o, n) || (bare(o) && bare(n))) ? o : null; });
+    take((n) => free(n).find((o) => shares(o, n)));
+    take((n) => { const o = byRow.get(n.row); return o && key(o.raw) === key(n.raw) ? o : null; });
+    take((n) => { const f = free(n).filter((o) => bare(o) || bare(n)); return f.length === 1 ? f[0] : null; });
+    for (const n of incoming) {
+      const old = found.get(n);
+      if (old) {
+        let ch = 0; for (const p of n.phones) if (!old.phones.some((x) => x.n === p.n)) { old.phones.push(p); ch = 1; } for (const e of n.emails) if (!old.emails.includes(e)) { old.emails.push(e); ch = 1; }
+        const note = st.sheet.find((x) => x.id === old.id);   // set here in the app, so the app's result wins
+        if (!note && n.status && (n.status !== old.status || (n.comment && n.comment !== old.comment))) { old.status = n.status; if (n.comment) old.comment = n.comment; if (n.last) old.last = n.last; ch = 1; }
+        if (old.row !== n.row) { old.row = n.row; if (note) note.row = n.row; moved++; dirty.set(old.id, old); } if (ch) { updated++; dirty.set(old.id, old); index(old); } continue;
+      }
+      const id = `${caller}-${n.row}`, l = { ...n, id: leads.has(id) ? `${id}-${uid()}` : id, reg: null, regLast: null, strength: null, strengthFrom: "", strengthOk: false }; leads.set(l.id, l); dirty.set(l.id, l); index(l); added++; if (l.nameState === "check") check++;
+    }
+    const gone = mine.filter((l) => !used.has(l.id)).length;
+    save(); emit("reload", {}); return { added, updated, moved, gone, check, rows: incoming.length };
   }
   function parse(t) { const out = []; let row = [], f = "", q = false; t = t.replace(/^\ufeff/, ""); const sep = t.slice(0, 2000).split("\n")[0].includes("\t") ? "\t" : ","; for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; } else if (c === '"') q = true; else if (c === sep) { row.push(f); f = ""; } else if (c === "\n") { row.push(f.replace(/\r$/, "")); out.push(row); row = []; f = ""; } else f += c; } if (f || row.length) { row.push(f); out.push(row); } return out; }
 

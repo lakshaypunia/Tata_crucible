@@ -54,6 +54,8 @@ Put the prepared list, unzipped, at `dashboard/data/leads.json`. Open http://loc
 - **Test mode** is on at first. Every email and call goes to your own test details until you turn it off in Setup.
 - **Registration links** follow the sheet a lead came from, not the person sending. A lead whose caller has no saved link cannot be messaged.
 - **Student strength** is used in a message only if it has a published source or someone confirmed it. Otherwise the simple message is used.
+- **Daily leads**: in Google Sheets, open one person's tab, File > Download > CSV, then Setup > Add new leads from a sheet. Leads are matched by college and contact details, so sorting the sheet or adding rows in the middle is safe. If a lead was already updated in the app, the result in the app is kept.
+- **Updating the code**: every push to `main` restarts the live dashboard, so push outside calling hours.
 - **Google Sheet**: nothing is connected to it and nothing is written to it. Today > Changes for the Google Sheet shows what would be filled in.
 - Calls from numbers that are not in the list are ignored on the phone and never sent to the dashboard.
 - After changing the phone app, run `npm run web` in `phone` to refresh the browser version in `dashboard/public/phone`.
