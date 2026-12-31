@@ -26,7 +26,7 @@ export default function Page() {
   return <div className="shell">
     <nav className="side" aria-label="Main">
       <div className="brand"><PhoneCall size={26} /><span>Campus Caller</span><small>{num(boot.total)} leads, {boot.callers.length} sheets</small></div>
-      {TABS.map(([k, n, I]) => <button key={k} className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => go(k)}><I size={20} strokeWidth={tab === k ? 2.5 : 2} /><span>{n}</span>{k === "today" && boot.stats.missed > 0 && <b className="pip" aria-label={`${boot.stats.missed} to call back`}>{boot.stats.missed}</b>}</button>)}
+      <div className="tabs">{TABS.map(([k, n, I]) => <button key={k} className={tab === k ? "on" : ""} aria-current={tab === k ? "page" : undefined} onClick={() => go(k)}><I size={20} strokeWidth={tab === k ? 2.5 : 2} /><span>{n.split(" ")[0]}<em> {n.split(" ").slice(1).join(" ")}</em></span>{k === "today" && boot.stats.missed > 0 && <b className="pip" aria-label={`${boot.stats.missed} to call back`}>{boot.stats.missed}</b>}</button>)}</div>
       <div className="links"><p className="me">{s.me} <button className="link" onClick={() => setDesk("")}>Change</button></p>
         <p className={online ? "ok" : "off"}>{online ? "Dashboard running" : "Dashboard stopped"}</p>
         <p className={boot.phones ? "ok" : "off"}>{boot.phones ? `${boot.phones} phone${boot.phones > 1 ? "s" : ""} connected` : "No phone connected"}</p>

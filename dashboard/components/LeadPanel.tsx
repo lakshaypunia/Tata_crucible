@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { api, nice, num, shortDay, spaced, clock, mins, TONE, type Boot, type Lead } from "./api";
+import { api, nice, openMail, touch, num, shortDay, spaced, clock, mins, TONE, type Boot, type Lead } from "./api";
 import { ChevronLeft, ChevronRight, Copy, Flame, Mail, MessageCircle, MessageSquareText, Phone, ThumbsDown, ThumbsUp, UserX } from "lucide-react";
-import { compose, expected, gmailUrl, waUrl } from "@/lib/compose.mjs";
+import { compose, expected, waUrl } from "@/lib/compose.mjs";
 
 const QUICK = ["Busy in a meeting", "Call after some time", "Exams going on", "Will share again", "Asked for details on email"];
 export const Tag = ({ s }: { s: string }) => <span className={`tag ${TONE[s] ?? "none"}`}>{s || "Not called"}</span>;
@@ -15,7 +15,7 @@ export default function LeadPanel({ lead: l, boot, current, hero }: { lead: Lead
   const result = (status: string, extra = {}) => run(api("POST", "result", { id: l.id, status, comment: note, callLater: later, ...extra })).catch(() => {});
   const send = (ch: "email" | "whatsapp") => {
     const m = compose(l, s, ch); if (m.problems.length) return setErr(m.problems.join(". ") + ".");
-    if (!window.open(ch === "email" ? gmailUrl(m, s.gmailAccount) : waUrl(m.to, m.body), "_blank")) return setErr("The browser blocked the new tab. Allow pop-ups for this page and try again.");
+    if (!(ch === "email" ? openMail(m, s.gmailAccount) : window.open(waUrl(m.to, m.body), "_blank"))) return setErr("The browser blocked the new tab. Allow pop-ups for this page and try again.");
     run(api("POST", "messages", { ids: [l.id], channel: ch, state: "opened", tpl: m.tpl })).catch(() => {});
   };
   const copy = async () => { const m = compose(l, s, "whatsapp"); await navigator.clipboard.writeText(m.student ?? ""); setSaid("Student message copied. Paste it in the same chat."); };
@@ -29,7 +29,7 @@ export default function LeadPanel({ lead: l, boot, current, hero }: { lead: Lead
     <div className="body"><div>
     {l.nameState === "check" && <p className="warn">This name needs checking, so messages say “your college” until it is confirmed.{l.suggest && <> Suggested: <b>{l.suggest}</b> <button className="link" onClick={() => api("PATCH", "lead", { id: l.id, nameOk: 1, useSuggest: 1 })}>Use it</button></>}</p>}
     <section><h3>Numbers</h3><ul className="nums">{l.phones.map((p) => <li key={p.n} className={current === p.n ? "cur" : ""}><span className="n">{spaced(p.n, p.kind)}</span>{p.kind === "landline" && <small>Landline</small>}
-      <button className="call" aria-label={`Call ${spaced(p.n, p.kind)} on phone`} onClick={() => run(api("POST", "dial", { id: l.id, number: p.n })).catch(() => {})}><Phone size={17} />Call on phone</button>
+      <button className="call" aria-label={`Call ${spaced(p.n, p.kind)}`} onClick={() => run(touch() ? api("POST", "start", { id: l.id, number: p.n }).then((r) => { location.href = `tel:${r.call}`; }) : api("POST", "dial", { id: l.id, number: p.n })).catch(() => {})}><Phone size={17} />{touch() ? "Call" : "Call on phone"}</button>
       <span className="seg" role="group" aria-label={`Result for ${spaced(p.n, p.kind)}`}>{(["connected", "dnp", "invalid"] as const).map((x) => <button key={x} aria-pressed={p.state === x} className={x} onClick={() => run(api("POST", "number", { id: l.id, number: p.n, state: p.state === x ? "" : x })).catch(() => {})}>{x === "connected" ? "Connected" : x === "dnp" ? "DNP" : "Invalid"}</button>)}</span></li>)}{!l.phones.length && <li>No number in the sheet for this lead.</li>}</ul></section>
     <section><h3>Result <Tag s={l.status} /></h3><div className="results"><button className="good" onClick={() => result("Interested")}><ThumbsUp size={22} />Interested</button><button className="great" onClick={() => result("High Intent College")}><Flame size={22} />High intent</button><button className="bad" onClick={() => result("Not Interested")}><ThumbsDown size={22} />Not interested</button><button className="note" onClick={() => result("Others")}><MessageSquareText size={22} />Others</button><button className="note" onClick={() => result("Not the Right POC")}><UserX size={22} />Wrong person</button></div>
       <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Comment, saved with the result" rows={2} aria-label="Comment" />
