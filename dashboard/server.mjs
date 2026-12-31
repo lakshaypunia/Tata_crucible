@@ -15,6 +15,7 @@ const locked = hosted && password.length < 10; if (locked) console.warn("\n  LOC
 if (hosted && !process.env.DATABASE_URL) console.warn("\n  WARNING: DATABASE_URL is not set. Changes will be lost when the server restarts.\n");
 
 const storage = await openStorage(), store = (globalThis.__store = await createStore(storage, { hosted }));
+if (process.env.TEST_LEAD && store.addTestLead(process.env.TEST_LEAD)) console.log("  Test lead added");
 const addresses = () => Object.entries(networkInterfaces()).flatMap(([name, a]) => (a ?? []).filter((x) => x.family === "IPv4" && !x.internal).map((x) => ({ name, ip: x.address })))
   .sort((a, b) => /virtual|vethernet|vmware|wsl|docker/i.test(a.name) - /virtual|vethernet|vmware|wsl|docker/i.test(b.name) || !/^192\.168\./.test(a.ip) - !/^192\.168\./.test(b.ip));
 globalThis.__net = () => ({ hosted, saved: storage.kind === "postgres" || !hosted, key: store.pairKey, addresses: hosted ? [] : addresses().map((a) => ({ name: a.name, url: `http://${a.ip}:${port}` })) });
@@ -74,7 +75,8 @@ server.on("upgrade", (req, sock, head) => {
   wss.handleUpgrade(req, sock, head, (ws) => { ws.role = url.searchParams.get("role") === "phone" ? "phone" : "screen"; ws.desk = deskOf(url.searchParams.get("desk")); ws.alive = true; wss.emit("connection", ws); });
 });
 const live = (f) => [...wss.clients].filter((c) => c.readyState === 1 && f(c)), count = (d) => store.setPhones(d, live((c) => c.role === "phone" && c.desk === d).length);
-wss.on("connection", (ws) => { ws.send(JSON.stringify(store.hello(ws.desk))); if (ws.role === "phone") count(ws.desk); ws.on("pong", () => (ws.alive = true)); ws.on("close", () => ws.role === "phone" && count(ws.desk)); ws.on("error", () => {}); });
+wss.on("connection", (ws) => { ws.send(JSON.stringify(store.hello(ws.desk))); if (ws.role === "phone") { count(ws.desk); const l = store.newest(); if (l) ws.send(JSON.stringify({ type: "lead", lead: l })); }   // lets the phone learn numbers added while it was away
+  ws.on("pong", () => (ws.alive = true)); ws.on("close", () => ws.role === "phone" && count(ws.desk)); ws.on("error", () => {}); });
 store.bus.on("event", (e) => {
   const m = JSON.stringify(e), to = live((c) => !("desk" in e) || c.desk === e.desk);
   if (e.type === "dial") to.filter((c) => c.role === "phone").at(-1)?.send(m);   // only the phone that connected last makes the call

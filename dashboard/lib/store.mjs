@@ -200,7 +200,10 @@ export async function createStore(storage, { hosted = false } = {}) {
   }
   function parse(t) { const out = []; let row = [], f = "", q = false; t = t.replace(/^\ufeff/, ""); const sep = t.slice(0, 2000).split("\n")[0].includes("\t") ? "\t" : ","; for (let i = 0; i < t.length; i++) { const c = t[i]; if (q) { if (c === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; } else if (c === '"') q = true; else if (c === sep) { row.push(f); f = ""; } else if (c === "\n") { row.push(f.replace(/\r$/, "")); out.push(row); row = []; f = ""; } else f += c; } if (f || row.length) { row.push(f); out.push(row); } return out; }
 
-  return { bus, flush, size: () => leads.size, pairKey: st.pairKey, has: (d) => !!S.callers[d], setPhones: (d, n) => { if (n) phones.set(d, n); else phones.delete(d); emit("phones", { desk: d, phones: n }); },
+  // One lead for trying calls out, set as TEST_LEAD="College|mobile|whose sheet|contact". Added once.
+  const addTestLead = (text) => { const [college, phone, caller, contact] = String(text ?? "").split("|").map((x) => x.trim()), n = last10(phone); if (!college || n.length !== 10 || !leads.size || (byNumber.get(n) ?? []).some((i) => leads.get(i).source === "manual")) return false; routes["POST lead"]({}, { college, phone: n, caller, contact }); return true; };
+  const newest = () => { let l = null; for (const x of leads.values()) if (x.source === "manual") l = x; return l && view(l); };
+  return { bus, flush, addTestLead, newest, size: () => leads.size, pairKey: st.pairKey, has: (d) => !!S.callers[d], setPhones: (d, n) => { if (n) phones.set(d, n); else phones.delete(d); emit("phones", { desk: d, phones: n }); },
     hello: (d) => ({ type: "hello", active: activeView(d), stats: stats(d), phones: phones.get(d) ?? 0, at: Date.now() }),
     // d is the person using the dashboard or phone.
     handle(method, name, q, b, d) { const f = routes[`${method} ${name}`]; if (!f) throw fail("Not found", 404); return f(q ?? {}, b ?? {}, d); } };
