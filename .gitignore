@@ -1,0 +1,11 @@
+node_modules
+.next
+.expo
+*.tsbuildinfo
+next-env.d.ts
+.env*
+# College contacts and call history never go to GitHub
+data/
+*.xlsx
+*.csv
+*.json.gz

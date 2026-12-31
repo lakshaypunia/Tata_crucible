@@ -1,0 +1,18 @@
+# Render Blueprint: free web service. Set DATABASE_URL when asked.
+services:
+  - type: web
+    name: campus-caller
+    runtime: node
+    plan: free
+    region: singapore
+    rootDir: dashboard
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: TEAM_PASSWORD
+        sync: false
+      - key: DATABASE_URL
+        sync: false
