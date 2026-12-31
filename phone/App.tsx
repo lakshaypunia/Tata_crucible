@@ -26,7 +26,7 @@ export default function App() {
 }
 function Root() {
   const [conn, setConn] = useState<Saved | null | undefined>(undefined), [msg, setMsg] = useState(''), inset = useSafeAreaInsets();
-  useEffect(() => { loadSaved().then(async (c) => { if (c) await useConnection(c); setConn(c); }); }, []);
+  useEffect(() => { loadSaved().then(async (c) => { setConn(c ? await useConnection(c) : c); }); }, []);
   if (conn === undefined) return <ActivityIndicator color="#fff" style={{ flex: 1 }} />;
   return <View style={{ flex: 1, width: '100%', maxWidth: 560, alignSelf: 'center', backgroundColor: C.card }}><StatusBar style="light" />
     {conn ? <Home conn={conn} setConn={setConn} leave={async (m?: string) => { setMsg(m ?? ''); await useConnection(null); setConn(null); }} /> : <Connect message={msg} onDone={setConn} top={inset.top} bottom={inset.bottom} />}</View>;

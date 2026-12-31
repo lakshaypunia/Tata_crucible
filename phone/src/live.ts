@@ -21,8 +21,11 @@ export async function loadSaved(): Promise<Saved | null> {
   }
   const s = await AsyncStorage.getItem('conn'); return s ? JSON.parse(s) : null;
 }
-export async function useConnection(c: Saved | null) {
+export async function useConnection(c: Saved | null): Promise<Saved | null> {
+  // "Call straight away" belongs to the phone, so scanning a new code must not switch it off.
+  if (c) { if (c.direct === undefined) c = { ...c, direct: (await AsyncStorage.getItem('direct')) === '1' }; else await AsyncStorage.setItem('direct', c.direct ? '1' : '0'); }
   conn = c; if (c) { await AsyncStorage.setItem('conn', JSON.stringify(c)); CallMonitor?.configure(c.url, c.pair, c.desk ?? ''); } else { stop(); await AsyncStorage.removeItem('conn'); }
+  return c;
 }
 export async function api<T = any>(method: string, path: string, data?: Record<string, any>): Promise<T> {
   if (!conn) throw new Error('Connect to the laptop first');

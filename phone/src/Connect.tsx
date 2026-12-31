@@ -10,7 +10,7 @@ export default function Connect({ onDone, message, top, bottom }: { onDone: (c: 
   const web = Platform.OS === 'web', [addr, setAddr] = useState(web ? location.host : ''), [code, setCode] = useState(''), [err, setErr] = useState(message ?? ''), [busy, setBusy] = useState(false), [scan, setScan] = useState(false), [typing, setTyping] = useState(web), [perm, ask] = useCameraPermissions();
   const go = async (c: Saved) => {
     setBusy(true); setErr(''); setScan(false);
-    try { await useConnection(c); await api('GET', 'boot'); onDone(c); } catch (e: any) { await useConnection(null); setErr(e.message); } setBusy(false);
+    try { const full = (await useConnection(c))!; await api('GET', 'boot'); onDone(full); } catch (e: any) { await useConnection(null); setErr(e.message); } setBusy(false);
   };
   const manual = () => { const a = addr.trim().replace(/^https?:\/\//, '').replace(/\/.*$/, ''); if (!a) return setErr('Enter the address shown on the dashboard.'); if (code.trim().length < 6) return setErr('Enter the pairing code shown on the dashboard.'); const near = /^(localhost|[\d.]+)(:\d+)?$/.test(a); go({ url: near ? `http://${a.includes(':') ? a : a + ':3000'}` : `https://${a}`, pair: code.trim().toLowerCase() }); };
   const open = async () => { if (!perm?.granted) { const r = await ask(); if (!r.granted) { setTyping(true); return setErr('Allow the camera, or type the address and code instead.'); } } setErr(''); setScan(true); };
