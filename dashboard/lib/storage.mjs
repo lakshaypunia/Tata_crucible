@@ -21,8 +21,9 @@ function files(dir) {
   };
 }
 async function postgres(url) {
-  const pg = (await import("pg")).default, inside = !/\./.test(new URL(url).hostname) || /localhost|127\.0\.0\.1/.test(new URL(url).hostname);
-  const pool = new pg.Pool({ connectionString: url.replace(/[?&]sslmode=[^&]*/, ""), ssl: inside ? false : { rejectUnauthorized: true }, max: 3, connectionTimeoutMillis: 15000 });
+  const pg = (await import("pg")).default, at = new URL(url.trim()), inside = !at.hostname.includes(".") || at.hostname === "127.0.0.1";
+  at.search = "";   // addresses from Neon end with ?sslmode=…, which is set below instead
+  const pool = new pg.Pool({ connectionString: at.href, ssl: inside ? false : { rejectUnauthorized: true }, max: 3, connectionTimeoutMillis: 15000 });
   pool.on("error", (e) => console.error("Database connection dropped:", e.message));
   // Its own schema, so it never touches other apps that share the database.
   await pool.query("create schema if not exists campus_caller; create table if not exists campus_caller.leads (id text primary key, data jsonb not null); create table if not exists campus_caller.state (key text primary key, data jsonb not null)");
