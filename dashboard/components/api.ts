@@ -32,5 +32,6 @@ export const spaced = (n: string, kind?: string) => (kind !== "landline" && /^[6
 export const mins = (s: number) => (s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m` : s >= 60 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${s}s`);
 export const shortDay = (iso: string) => (iso ? new Date(iso.length > 10 ? iso : iso + "T00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short" }) : "");
 export const clock = (t: number) => new Date(t).toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" });
+export const nice = (t: string) => (t && t.length > 4 && t === t.toUpperCase() ? t.toLowerCase().replace(/(^|[\s,./(-])([a-z])/g, (_, a, b) => a + b.toUpperCase()) : t);
 export const num = (n: number | null | undefined) => (n == null ? "–" : n.toLocaleString("en-IN"));
 export const TONE: Record<string, string> = { Interested: "good", "High Intent College": "great", "Not Interested": "bad", Others: "note", "DNP/Call later": "wait", Invalid: "bad", "Not the Right POC": "note" };
